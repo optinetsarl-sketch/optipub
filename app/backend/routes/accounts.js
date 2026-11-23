@@ -1,7 +1,7 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const SocialAccount = require('../models/SocialAccount');
-const { protect, ownerOnly, requireActive } = require('../middleware/auth');
+const { protect, ownerOnly, requireActive, canAddAccount } = require('../middleware/auth');
 const facebook = require('../services/facebook');
 const linkedin = require('../services/linkedin');
 const xOAuth = require('../services/x');
@@ -64,6 +64,8 @@ router.get('/', protect, async (req, res) => {
 router.post('/', protect, requireActive, async (req, res) => {
   try {
     const { platform, accountName, accountId, accessToken, refreshToken, tokenExpiresAt, followersCount, metadata } = req.body;
+    const can = await canAddAccount(req.user, platform);
+    if (!can.ok) return res.status(403).json({ success: false, trialAccountLimit: true, message: can.message });
 
     const account = await SocialAccount.findOneAndUpdate(
       { userId: req.user._id, platform },
@@ -183,6 +185,8 @@ router.post('/website/connect', protect, ownerOnly, async (req, res) => {
 // POST /api/accounts/facebook-personal/sync — activer le profil personnel depuis le compte Facebook connecté
 router.post('/facebook-personal/sync', protect, requireActive, async (req, res) => {
   try {
+    const can = await canAddAccount(req.user, 'facebook_personal');
+    if (!can.ok) return res.status(403).json({ success: false, trialAccountLimit: true, message: can.message });
     const fbAccount = await SocialAccount.findOne({ userId: req.user._id, platform: 'facebook', status: 'connected' });
     if (!fbAccount || !fbAccount.accessToken) {
       return res.status(404).json({ success: false, message: 'Veuillez d’abord connecter votre compte Facebook.' });
@@ -225,8 +229,10 @@ router.post('/facebook-personal/sync', protect, requireActive, async (req, res) 
 });
 
 // GET /api/accounts/oauth/:platform — initier OAuth
-router.get('/oauth/:platform', protect, requireActive, (req, res) => {
+router.get('/oauth/:platform', protect, requireActive, async (req, res) => {
   const platform = req.params.platform;
+  const can = await canAddAccount(req.user, platform);
+  if (!can.ok) return res.status(403).json({ success: false, trialAccountLimit: true, message: can.message });
   const requiredConfig = {
     facebook: ['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'FACEBOOK_REDIRECT_URI'],
     facebook_personal: ['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'FACEBOOK_REDIRECT_URI'],

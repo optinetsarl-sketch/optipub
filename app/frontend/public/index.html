@@ -1100,6 +1100,7 @@ textarea.fi{resize:vertical;min-height:85px;}
       <div class="card-hd">Ce que comprend l'abonnement</div>
       <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.9;color:#334155;">
         <li>Publications illimitées (photos et vidéos)</li>
+        <li>Tous vos comptes sociaux connectés, sans limite de 2</li>
         <li>Facebook, Instagram, LinkedIn et YouTube depuis un seul écran</li>
         <li>Vos comptes et vos médias restent privés, dans votre espace</li>
         <li>Assistance OPTINET</li>
@@ -1158,7 +1159,7 @@ textarea.fi{resize:vertical;min-height:85px;}
     </div>
     <div class="card" id="p-clients-card" style="display:none;grid-column:1 / -1;">
       <div class="card-hd" style="display:flex;justify-content:space-between;align-items:center;">Clients OPTIPUB <button class="btn btn-o" style="padding:4px 10px;font-size:11px;" onclick="loadClients()">Actualiser</button></div>
-      <div style="font-size:12px;color:#64748b;margin:-4px 0 10px;">Chaque inscrit a 3 publications gratuites ; la 4e est refusée et il est invité à s'abonner. Activez ici les clients qui ont payé.</div>
+      <div style="font-size:12px;color:#64748b;margin:-4px 0 10px;">Chaque inscrit a 3 publications gratuites et 2 comptes sociaux ; la 4e publication est refusée et il est invité à s'abonner. Activez ici les clients qui ont payé.</div>
       <div id="clients-list" style="overflow-x:auto;font-size:12.5px;">Chargement…</div>
     </div>
   </div>
@@ -1344,7 +1345,7 @@ function renderAccess() {
     b.innerHTML = (a.plan === 'blocked' ? 'Votre compte est suspendu.' + contact : 'Vous avez utilisé vos ' + (a.limit || 3) + ' publications gratuites : abonnez-vous pour continuer.') + btn;
   } else if (a.plan === 'trial') {
     b.style.background = '#e6f6f8'; b.style.color = '#006b7d';
-    b.innerHTML = 'Essai gratuit : ' + a.remaining + ' publication' + (a.remaining > 1 ? 's' : '') + ' restante' + (a.remaining > 1 ? 's' : '') + ' sur ' + a.limit + '.' + btn;
+    b.innerHTML = 'Essai gratuit : ' + a.remaining + ' publication' + (a.remaining > 1 ? 's' : '') + ' restante' + (a.remaining > 1 ? 's' : '') + ' sur ' + a.limit + ', ' + (a.accountsLimit || 2) + ' comptes sociaux maximum.' + btn;
   } else if (a.endsAt) {
     const h = Math.max(0, Math.round((new Date(a.endsAt) - Date.now()) / 3600000));
     const left = h >= 48 ? Math.round(h / 24) + ' jours' : h + ' h';
@@ -2017,7 +2018,7 @@ function loadSubscription() {
   const st = document.getElementById('sub-status'), dt = document.getElementById('sub-detail');
   if (a.plan === 'trial') {
     st.textContent = a.active ? 'Essai gratuit en cours' : 'Essai gratuit terminé';
-    dt.innerHTML = 'Publications utilisées : <b>' + (a.used || 0) + ' / ' + (a.limit || 3) + '</b>.' + (a.active ? '' : '<br>Pour publier à nouveau, abonnez-vous ci-dessous.');
+    dt.innerHTML = 'Publications utilisées : <b>' + (a.used || 0) + ' / ' + (a.limit || 3) + '</b>.<br>Comptes sociaux pendant l\'essai : <b>' + (a.accountsLimit || 2) + ' maximum</b>.' + (a.active ? '' : '<br>Pour publier à nouveau, abonnez-vous ci-dessous.');
   } else if (a.plan === 'blocked') { st.textContent = 'Compte suspendu'; dt.textContent = 'Contactez OPTINET pour réactiver votre compte.'; }
   else if (a.plan === 'active') { st.textContent = a.active ? 'Abonnement actif' : 'Abonnement expiré'; dt.textContent = a.endsAt ? 'Fin : ' + new Date(a.endsAt).toLocaleDateString('fr-FR') : 'Sans date de fin.'; }
   else { st.textContent = 'Accès illimité'; dt.textContent = 'Votre compte n\'a pas de limite.'; }

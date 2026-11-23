@@ -58,13 +58,29 @@ async function accessStatus(user) {
     const Post = require('../models/Post');
     const limit = TRIAL_PUBLICATIONS();
     const used = await Post.countDocuments({ userId: user._id, status: { $in: ['published', 'partial'] } });
-    return { active: used < limit, plan, endsAt: null, used, limit, remaining: Math.max(0, limit - used) };
+    return { active: used < limit, plan, endsAt: null, used, limit, remaining: Math.max(0, limit - used), accountsLimit: TRIAL_ACCOUNTS() };
   }
   if (plan === 'active') {
     const end = user.subscriptionEndsAt ? new Date(user.subscriptionEndsAt) : null;
     return { active: !end || now < end.getTime(), plan, endsAt: end };
   }
   return { active: true, plan: 'unlimited', endsAt: null };
+}
+
+// Essai gratuit : nombre maximum de comptes sociaux connectés
+const TRIAL_ACCOUNTS = () => Math.max(1, Number(process.env.TRIAL_ACCOUNTS) || 2);
+
+// Peut-on connecter (ou reconnecter) ce réseau ? Pendant l'essai : 2 comptes au maximum.
+async function canAddAccount(user, platform) {
+  const st = await accessStatus(user);
+  if (st.plan !== 'trial') return { ok: true };
+  const SocialAccount = require('../models/SocialAccount');
+  const already = await SocialAccount.findOne({ userId: user._id, platform, status: 'connected' });
+  if (already) return { ok: true }; // reconnexion d'un compte déjà compté
+  const limit = TRIAL_ACCOUNTS();
+  const n = await SocialAccount.countDocuments({ userId: user._id, status: 'connected' });
+  if (n < limit) return { ok: true };
+  return { ok: false, limit, message: `Pendant l'essai gratuit, vous pouvez connecter ${limit} comptes au maximum. Abonnez-vous pour en connecter davantage.` };
 }
 
 // Bloque publier / connecter / envoyer des médias quand l'essai ou l'abonnement est terminé
@@ -84,4 +100,4 @@ const adminOnly = (req, res, next) => {
   res.status(403).json({ success: false, message: 'Accès réservé aux administrateurs' });
 };
 
-module.exports = { protect, adminOnly, ownerOnly, isOwner, accessStatus, requireActive, TRIAL_PUBLICATIONS };
+module.exports = { protect, adminOnly, ownerOnly, isOwner, accessStatus, requireActive, canAddAccount, TRIAL_PUBLICATIONS, TRIAL_ACCOUNTS };

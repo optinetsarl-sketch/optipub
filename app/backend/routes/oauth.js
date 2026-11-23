@@ -2,7 +2,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const SocialAccount = require('../models/SocialAccount');
 const User = require('../models/User');
-const { protect, requireActive } = require('../middleware/auth');
+const { protect, requireActive, canAddAccount } = require('../middleware/auth');
 const facebook = require('../services/facebook');
 const linkedin = require('../services/linkedin');
 const xOAuth = require('../services/x');
@@ -32,6 +32,8 @@ router.get('/x/callback', async (req, res) => {
     const user = await User.findById(oauthState.userId);
     if (!user) return res.status(400).send(page('X non connecté', 'Utilisateur OPTIPUB introuvable. Relancez la connexion.'));
 
+    const canX = await canAddAccount(user, 'x');
+    if (!canX.ok) return res.status(403).send(page('Limite de l\'essai', canX.message));
     const tokens = await xOAuth.exchangeCode(String(code), oauthState.verifier);
     const profile = await xOAuth.getUserInfo(tokens.access_token);
     const account = await SocialAccount.findOneAndUpdate(
@@ -79,6 +81,8 @@ router.get('/facebook/callback', async (req, res) => {
     }
     const user = await User.findById(oauthState.userId);
     if (!user) return res.status(400).send(page('Facebook non connecté', 'Utilisateur OPTIPUB introuvable. Relancez la connexion.'));
+    const canMain = await canAddAccount(user, oauthState.platform);
+    if (!canMain.ok) return res.status(403).send(page('Limite de l\'essai', canMain.message));
 
     const shortToken = await facebook.exchangeOAuthCode(String(code));
     const longToken = await facebook.exchangeLongLivedToken(shortToken.access_token);
@@ -146,8 +150,8 @@ router.get('/facebook/callback', async (req, res) => {
       account.markModified('metadata');
       await account.save();
 
-      // Synchroniser aussi automatiquement le profil personnel Facebook
-      if (personalProfile && personalProfile.name) {
+      // Synchroniser aussi automatiquement le profil personnel Facebook (si la limite d'essai le permet)
+      if (personalProfile && personalProfile.name && (await canAddAccount(user, 'facebook_personal')).ok) {
         try {
           const personalAccount = await SocialAccount.findOneAndUpdate(
             { userId: user._id, platform: 'facebook_personal' },
@@ -175,7 +179,7 @@ router.get('/facebook/callback', async (req, res) => {
       return res.status(400).send(page('Instagram non disponible', 'Aucun compte Instagram Business lié aux Pages autorisées n’a été trouvé.'));
     }
 
-    if (instagramPage && (oauthState.platform === 'instagram' || oauthState.platform === 'facebook')) {
+    if (instagramPage && (oauthState.platform === 'instagram' || (oauthState.platform === 'facebook' && (await canAddAccount(user, 'instagram')).ok))) {
       const instagram = instagramPage.instagram_business_account;
       const account = await SocialAccount.findOneAndUpdate(
         { userId: user._id, platform: 'instagram' },
@@ -237,6 +241,8 @@ router.get('/youtube/callback', async (req, res) => {
     const user = await User.findById(oauthState.userId);
     if (!user) throw new Error('Utilisateur OPTIPUB introuvable. Relancez la connexion.');
 
+    const canYt = await canAddAccount(user, 'youtube');
+    if (!canYt.ok) return res.status(403).send(page('Limite de l\'essai', canYt.message));
     const tokens = await youtube.exchangeCode(code);
     const channel = await youtube.getChannelInfo(tokens.access_token);
 
@@ -287,6 +293,8 @@ router.get('/linkedin/callback', async (req, res) => {
     const user = await User.findById(oauthState.userId);
     if (!user) throw new Error('Utilisateur OPTIPUB introuvable. Relancez la connexion.');
 
+    const canLi = await canAddAccount(user, 'linkedin');
+    if (!canLi.ok) return res.status(403).send(page('Limite de l\'essai', canLi.message));
     const tok = await linkedin.exchangeCode(code);
     const info = await linkedin.getUserInfo(tok.access_token);
     const authorUrn = `urn:li:person:${info.sub}`;
