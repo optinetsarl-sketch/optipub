@@ -4,7 +4,7 @@ const fs = require('fs');
 const { body, validationResult } = require('express-validator');
 const Post = require('../models/Post');
 const SocialAccount = require('../models/SocialAccount');
-const { protect } = require('../middleware/auth');
+const { protect, isOwner } = require('../middleware/auth');
 const fbService = require('../services/facebook');
 const igService = require('../services/instagram');
 const liService = require('../services/linkedin');
@@ -272,7 +272,7 @@ router.post('/', protect, [
 
     // Si publication immédiate, simuler l'envoi (en prod, appeler les vraies APIs)
     if (status === 'published') {
-      await publishToAllPlatforms(post, req.user._id);
+      await publishToAllPlatforms(post, req.user._id, await isOwner(req.user));
     }
 
     res.status(201).json({ success: true, post });
@@ -308,6 +308,7 @@ router.post('/actualite', protect, async (req, res) => {
     if (dests.includes('journal')) {
       const r = { platform: 'journal', status: 'failed', error: null };
       try {
+        if (!(await isOwner(req.user))) { r.status = 'skipped'; throw new Error('Le Journal OPTINET est réservé à l\'équipe OPTINET'); }
         if (!images.length) throw new Error('Ajoutez au moins une photo');
         const out = await website.publishActualiteToSite({
           imageFilePaths: images.map(i => i.filePath),
@@ -434,7 +435,7 @@ router.post('/:id/publish', protect, async (req, res) => {
     const post = await Post.findOne({ _id: req.params.id, userId: req.user._id });
     if (!post) return res.status(404).json({ success: false, message: 'Publication introuvable' });
 
-    const results = await publishToAllPlatforms(post, req.user._id);
+    const results = await publishToAllPlatforms(post, req.user._id, await isOwner(req.user));
     res.json({ success: true, post, results });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -459,13 +460,14 @@ router.get('/:id/preview', protect, async (req, res) => {
 });
 
 // Fonction de publication (simulation + appels réels selon config)
-async function publishToAllPlatforms(post, userId) {
+async function publishToAllPlatforms(post, userId, allowSite = false) {
   // Publie UN seul réseau et renvoie son résultat (appelé en parallèle)
   async function publishOnePlatform(platform) {
     const result = { platform, status: 'failed', error: null };
 
     // ── Site web OPTINET (Galerie) — pas de compte social, config via .env ──
     if (platform === 'website') {
+      if (!allowSite) { result.status = 'skipped'; result.error = 'Le Site OPTINET est réservé à l\'équipe OPTINET'; return result; }
       try {
         const images = getPostImages(post);
         if (!images.length) { result.status = 'skipped'; result.error = 'Le site exige au moins une image'; return result; }

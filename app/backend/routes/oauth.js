@@ -267,8 +267,7 @@ router.get('/youtube/callback', async (req, res) => {
 
 // GET /api/oauth/linkedin/start — démarre le flux (redirige vers LinkedIn)
 router.get('/linkedin/start', (req, res) => {
-  const state = Math.random().toString(36).slice(2);
-  res.redirect(linkedin.authUrl(state));
+  res.status(410).send('Ce lien n\'est plus utilisé. Connectez LinkedIn depuis OPTIPUB (Comptes > Connecter).');
 });
 
 // GET /api/oauth/linkedin/callback — LinkedIn renvoie ici avec ?code=...

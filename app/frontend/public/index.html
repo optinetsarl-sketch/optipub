@@ -481,8 +481,8 @@ textarea.fi{resize:vertical;min-height:85px;}
           <input class="fi" type="password" id="login-pw" placeholder="••••••••" autocomplete="current-password"></div>
         <button class="btn btn-p btn-lg" style="width:100%;margin-top:6px;" id="login-btn" onclick="doLogin()">Se connecter</button>
         <div style="text-align:center;margin-top:12px;font-size:12px;">
-          <a href="#" style="color:var(--teal-d);font-weight:700;" onclick="showAuth('register')">Créer un compte</a>
-          &nbsp;·&nbsp;
+          <span id="reg-link-wrap"><a href="#" style="color:var(--teal-d);font-weight:700;" onclick="showAuth('register')">Créer un compte</a>
+          &nbsp;·&nbsp;</span>
           <a href="#" style="color:var(--text-l);" onclick="showAuth('forgot')">Mot de passe oublié ?</a>
         </div>
         <div style="margin-top:18px;background:var(--teal-l);border-radius:8px;padding:10px;text-align:center;font-size:11px;color:var(--teal-d);font-weight:600;line-height:1.7;">
@@ -1109,6 +1109,18 @@ textarea.fi{resize:vertical;min-height:85px;}
       <div style="font-size:11px;color:#64748b;margin:-4px 0 10px;">10 caractères minimum, différent de l'actuel et sans ressemblance avec votre email.</div>
       <button class="btn btn-s" onclick="changePassword()">Mettre à jour</button>
     </div>
+    <div class="card" id="p-newuser-card" style="display:none;grid-column:1 / -1;">
+      <div class="card-hd">Créer un compte utilisateur</div>
+      <div style="font-size:12px;color:#64748b;margin:-4px 0 12px;">Les inscriptions publiques sont fermées. Créez ici le compte d'une personne de confiance, puis transmettez-lui son mot de passe en privé : elle pourra le changer dans « Mon Profil ».</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 16px;">
+        <div class="fg"><label class="fl">Nom complet</label><input class="fi" type="text" id="nu-name"></div>
+        <div class="fg"><label class="fl">Email</label><input class="fi" type="email" id="nu-email" autocomplete="off"></div>
+        <div class="fg"><label class="fl">Entreprise</label><input class="fi" type="text" id="nu-company"></div>
+        <div class="fg"><label class="fl">Téléphone</label><input class="fi" type="tel" id="nu-phone"></div>
+        <div class="fg"><label class="fl">Mot de passe provisoire (10 caractères min.)</label><input class="fi" type="password" id="nu-pw" autocomplete="new-password"></div>
+      </div>
+      <button class="btn btn-p" onclick="createUser()">Créer le compte</button>
+    </div>
   </div>
 </div>
 
@@ -1169,6 +1181,15 @@ function showLoading(msg='Chargement...') {
 function hideLoading() { document.getElementById('loading').classList.remove('show'); }
 
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// Inscriptions ouvertes ou fermées (réglé côté serveur)
+fetch('/api/auth/config').then(r => r.json()).then(c => {
+  if (!c.registrationOpen) {
+    const w = document.getElementById('reg-link-wrap'); if (w) w.style.display = 'none';
+    const reg = document.getElementById('auth-register');
+    if (reg) reg.innerHTML = '<div class="auth-err" style="display:block;">Les inscriptions sont fermées pour le moment. Contactez OPTINET : +228 90 74 84 65.</div>';
+  }
+}).catch(() => {});
 
 async function api(method, path, body=null) {
   const opts = {
@@ -1920,6 +1941,12 @@ function editPost(id) {
 // ── Profil ────────────────────────────────────────────────
 function loadProfile() {
   if (!USER) return;
+  api('GET','/auth/me').then(d => {
+    if (!d.success) return;
+    USER = {...USER, isOwner: !!d.user.isOwner};
+    localStorage.setItem('optipub_user', JSON.stringify(USER));
+    document.getElementById('p-newuser-card').style.display = USER.isOwner ? '' : 'none';
+  }).catch(() => {});
   document.getElementById('p-name').value    = USER.name || '';
   document.getElementById('p-company').value = USER.company || '';
   document.getElementById('p-phone').value   = USER.phone || '';
@@ -1938,6 +1965,18 @@ async function updateProfile() {
     document.getElementById('nav-name').textContent = USER.name;
     toast('Profil mis à jour','ok');
   } else toast(d.message,'err');
+}
+
+async function createUser() {
+  const v = id => document.getElementById(id).value.trim();
+  if (v('nu-pw').length < 10) { toast('Mot de passe : 10 caractères minimum','err'); return; }
+  const d = await api('POST','/auth/users',{
+    name: v('nu-name'), email: v('nu-email'), company: v('nu-company'), phone: v('nu-phone'), password: document.getElementById('nu-pw').value,
+  });
+  if (d.success) {
+    toast('Compte créé pour ' + d.user.email,'ok');
+    ['nu-name','nu-email','nu-company','nu-phone','nu-pw'].forEach(id=>document.getElementById(id).value='');
+  } else toast(d.message || 'Erreur','err');
 }
 
 async function changePassword() {

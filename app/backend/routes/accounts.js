@@ -1,12 +1,28 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const SocialAccount = require('../models/SocialAccount');
-const { protect } = require('../middleware/auth');
+const { protect, ownerOnly } = require('../middleware/auth');
 const facebook = require('../services/facebook');
 const linkedin = require('../services/linkedin');
 const xOAuth = require('../services/x');
 
 const router = express.Router();
+
+// Les jetons d'accès ne quittent JAMAIS le serveur.
+function safe(account) {
+  if (!account) return account;
+  const o = typeof account.toObject === 'function' ? account.toObject() : { ...account };
+  const hasToken = Boolean(o.accessToken);
+  delete o.accessToken;
+  delete o.refreshToken;
+  if (o.metadata && typeof o.metadata === 'object') {
+    o.metadata = { ...o.metadata };
+    delete o.metadata.refreshToken;
+    delete o.metadata.accessToken;
+  }
+  o.hasToken = hasToken;
+  return o;
+}
 
 // Infos des plateformes
 const PLATFORM_INFO = {
@@ -25,7 +41,7 @@ router.get('/', protect, async (req, res) => {
   try {
     const accounts = await SocialAccount.find({ userId: req.user._id });
     const connected = accounts.map(a => ({
-      ...a.toObject(),
+      ...safe(a),
       platformInfo: PLATFORM_INFO[a.platform] || {},
     }));
 
@@ -34,7 +50,7 @@ router.get('/', protect, async (req, res) => {
     const all = Object.keys(PLATFORM_INFO).map(platform => {
       const existing = accounts.find(a => a.platform === platform);
       return existing
-        ? { ...existing.toObject(), platformInfo: PLATFORM_INFO[platform] }
+        ? { ...safe(existing), platformInfo: PLATFORM_INFO[platform] }
         : { platform, status: 'disconnected', platformInfo: PLATFORM_INFO[platform] };
     });
 
@@ -54,7 +70,7 @@ router.post('/', protect, async (req, res) => {
       { accountName, accountId, accessToken, refreshToken, tokenExpiresAt, followersCount, metadata, status: 'connected' },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-    res.status(201).json({ success: true, account });
+    res.status(201).json({ success: true, account: safe(account) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -140,7 +156,7 @@ router.put('/:platform/refresh', protect, async (req, res) => {
 });
 
 // POST /api/accounts/website/connect — connecter le Site Web OPTINET
-router.post('/website/connect', protect, async (req, res) => {
+router.post('/website/connect', protect, ownerOnly, async (req, res) => {
   try {
     const { apiUrl = 'http://localhost:8000', email = 'contact@optinet.tg', password = '' } = req.body || {};
     const account = await SocialAccount.findOneAndUpdate(
@@ -158,7 +174,7 @@ router.post('/website/connect', protect, async (req, res) => {
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-    res.json({ success: true, account, message: 'Site Web OPTINET connecté avec succès' });
+    res.json({ success: true, account: safe(account), message: 'Site Web OPTINET connecté avec succès' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -202,7 +218,7 @@ router.post('/facebook-personal/sync', protect, async (req, res) => {
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-    res.json({ success: true, account, message: 'Profil personnel Facebook synchronisé et connecté !' });
+    res.json({ success: true, account: safe(account), message: 'Profil personnel Facebook synchronisé et connecté !' });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -245,7 +261,7 @@ router.get('/oauth/:platform', protect, (req, res) => {
     linkedin: () => linkedin.authUrl(oauthState),
     youtube: () => `https://accounts.google.com/o/oauth2/v2/auth?client_id=${process.env.GOOGLE_CLIENT_ID}&redirect_uri=${encodeURIComponent(process.env.GOOGLE_REDIRECT_URI || process.env.YOUTUBE_REDIRECT_URI)}&response_type=code&scope=${encodeURIComponent('https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email')}&access_type=offline&prompt=consent&state=${encodeURIComponent(oauthState)}`,
     x: () => xOAuth.authorizationUrl(oauthState, xPkce.challenge),
-    tiktok: () => `https://www.tiktok.com/auth/authorize/?client_key=${process.env.TIKTOK_CLIENT_KEY}&response_type=code&scope=user.info.basic,video.upload&redirect_uri=${process.env.TIKTOK_REDIRECT_URI}&state=${req.user._id}`,
+    tiktok: () => `https://www.tiktok.com/auth/authorize/?client_key=${process.env.TIKTOK_CLIENT_KEY}&response_type=code&scope=user.info.basic,video.upload&redirect_uri=${process.env.TIKTOK_REDIRECT_URI}&state=${encodeURIComponent(oauthState)}`,
   };
   // Chaque URL est construite seulement pour la plateforme demandée
   // (avant, l'URL X était construite à chaque fois et plantait pour les autres réseaux).
