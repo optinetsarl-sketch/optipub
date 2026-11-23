@@ -2,10 +2,11 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const User = require('../models/User');
-const { protect, ownerOnly, isOwner } = require('../middleware/auth');
+const { protect, ownerOnly, isOwner, accessStatus } = require('../middleware/auth');
 
-// Inscriptions publiques fermées par défaut (REGISTRATION_OPEN=true pour les rouvrir).
-const registrationOpen = () => String(process.env.REGISTRATION_OPEN || '').toLowerCase() === 'true';
+// Inscriptions ouvertes par défaut, avec un essai gratuit (REGISTRATION_OPEN=false pour les fermer).
+const registrationOpen = () => String(process.env.REGISTRATION_OPEN || 'true').toLowerCase() !== 'false';
+const TRIAL_HOURS = () => Math.max(1, Number(process.env.TRIAL_HOURS) || 24);
 
 // Limite simple des tentatives de connexion : 10 essais / 15 min par IP + email.
 const attempts = new Map();
@@ -39,12 +40,15 @@ router.post('/register', [
     const exists = await User.findOne({ email });
     if (exists) return res.status(400).json({ success: false, message: 'Email déjà utilisé' });
 
-    const user = await User.create({ name, email, password, company, phone });
+    const user = await User.create({
+      name, email, password, company, phone, role: 'user',
+      plan: 'trial', trialEndsAt: new Date(Date.now() + TRIAL_HOURS() * 3600 * 1000),
+    });
     res.status(201).json({
       success: true,
-      message: 'Compte créé avec succès',
+      message: `Compte créé : essai gratuit de ${TRIAL_HOURS()} h activé`,
       token: generateToken(user._id),
-      user: { id: user._id, name: user.name, email: user.email, role: user.role, company: user.company }
+      user: { id: user._id, name: user.name, email: user.email, role: user.role, company: user.company, isOwner: false, access: await accessStatus(user) }
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -77,7 +81,7 @@ router.post('/login', [
     res.json({
       success: true,
       token: generateToken(user._id),
-      user: { id: user._id, name: user.name, email: user.email, role: user.role, company: user.company, isOwner: await isOwner(user) }
+      user: { id: user._id, name: user.name, email: user.email, role: user.role, company: user.company, isOwner: await isOwner(user), access: await accessStatus(user) }
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -86,12 +90,12 @@ router.post('/login', [
 
 // GET /api/auth/config — l'interface sait si l'inscription est ouverte
 router.get('/config', (req, res) => {
-  res.json({ success: true, registrationOpen: registrationOpen() });
+  res.json({ success: true, registrationOpen: registrationOpen(), trialHours: TRIAL_HOURS() });
 });
 
 // GET /api/auth/me
 router.get('/me', protect, async (req, res) => {
-  res.json({ success: true, user: { ...req.user.toObject(), isOwner: await isOwner(req.user) } });
+  res.json({ success: true, user: { ...req.user.toObject(), isOwner: await isOwner(req.user), access: await accessStatus(req.user) } });
 });
 
 // POST /api/auth/users — l'équipe OPTINET crée un compte pour une personne de confiance
@@ -107,8 +111,55 @@ router.post('/users', protect, ownerOnly, [
     if (await User.findOne({ email: String(email).toLowerCase() })) {
       return res.status(400).json({ success: false, message: 'Email déjà utilisé' });
     }
-    const user = await User.create({ name, email, password, company, phone, role: 'user' });
+    // Compte créé par OPTINET = client abonné (OPTINET peut le bloquer ensuite)
+    const user = await User.create({ name, email, password, company, phone, role: 'user', plan: 'active' });
     res.status(201).json({ success: true, message: 'Compte créé', user: { id: user._id, name: user.name, email: user.email } });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// GET /api/auth/users — liste des clients (équipe OPTINET)
+router.get('/users', protect, ownerOnly, async (req, res) => {
+  try {
+    const list = await User.find({}).sort({ createdAt: -1 }).limit(500);
+    const users = await Promise.all(list.map(async u => ({
+      id: u._id, name: u.name, email: u.email, company: u.company, phone: u.phone,
+      createdAt: u.createdAt, lastLogin: u.lastLogin,
+      isOwner: await isOwner(u), access: await accessStatus(u),
+    })));
+    res.json({ success: true, users });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// PUT /api/auth/users/:id/access — activer, prolonger, bloquer un client
+// body: { action: 'extend', days } | { action: 'unlimited' } | { action: 'block' } | { action: 'trial', hours }
+router.put('/users/:id/access', protect, ownerOnly, async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ success: false, message: 'Utilisateur introuvable' });
+    if (await isOwner(user)) return res.status(400).json({ success: false, message: 'Le compte OPTINET ne peut pas être limité' });
+    const { action } = req.body || {};
+    if (action === 'extend') {
+      const days = Math.min(3660, Math.max(1, Number(req.body.days) || 30));
+      const st = await accessStatus(user);
+      const from = (user.plan === 'active' && st.active && user.subscriptionEndsAt) ? new Date(user.subscriptionEndsAt).getTime() : Date.now();
+      user.plan = 'active';
+      user.subscriptionEndsAt = new Date(from + days * 86400 * 1000);
+    } else if (action === 'unlimited') {
+      user.plan = 'unlimited'; user.subscriptionEndsAt = undefined;
+    } else if (action === 'block') {
+      user.plan = 'blocked';
+    } else if (action === 'trial') {
+      const hours = Math.min(720, Math.max(1, Number(req.body.hours) || TRIAL_HOURS()));
+      user.plan = 'trial'; user.trialEndsAt = new Date(Date.now() + hours * 3600 * 1000);
+    } else {
+      return res.status(400).json({ success: false, message: 'Action inconnue' });
+    }
+    await user.save({ validateBeforeSave: false });
+    res.json({ success: true, access: await accessStatus(user) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

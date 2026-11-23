@@ -2,7 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const { protect } = require('../middleware/auth');
+const { protect, requireActive } = require('../middleware/auth');
 const cloudinary = require('../services/cloudinary');
 
 const router = express.Router();
@@ -33,7 +33,7 @@ const upload = multer({
 });
 
 // POST /api/uploads — envoyer une ou plusieurs images/vidéos
-router.post('/', protect, upload.array('files', 10), async (req, res) => {
+router.post('/', protect, requireActive, upload.array('files', 10), async (req, res) => {
   try {
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ success: false, message: 'Aucun fichier reçu' });

@@ -4,7 +4,7 @@ const fs = require('fs');
 const { body, validationResult } = require('express-validator');
 const Post = require('../models/Post');
 const SocialAccount = require('../models/SocialAccount');
-const { protect, isOwner } = require('../middleware/auth');
+const { protect, isOwner, requireActive } = require('../middleware/auth');
 const fbService = require('../services/facebook');
 const igService = require('../services/instagram');
 const liService = require('../services/linkedin');
@@ -233,7 +233,7 @@ router.get('/:id', protect, async (req, res) => {
 });
 
 // POST /api/posts — créer une publication
-router.post('/', protect, [
+router.post('/', protect, requireActive, [
   body('title').notEmpty().withMessage('Le titre est requis'),
   body('content').notEmpty().withMessage('Le contenu est requis'),
   body('targetPlatforms').isArray({ min: 1 }).withMessage('Sélectionnez au moins une plateforme'),
@@ -284,7 +284,7 @@ router.post('/', protect, [
 
 // POST /api/posts/actualite — Studio : publier une actualité (Le Journal) + réseaux
 // body: { titre, contenu, categorie, videoUrl, media:[{type,filename}], destinations:[...] }
-router.post('/actualite', protect, async (req, res) => {
+router.post('/actualite', protect, requireActive, async (req, res) => {
   try {
     const { titre, contenu, categorie, service, videoUrl, media, destinations } = req.body;
     if (!titre) return res.status(400).json({ success: false, message: 'Le titre est requis' });
@@ -391,7 +391,7 @@ router.post('/actualite', protect, async (req, res) => {
 });
 
 // PUT /api/posts/:id — modifier une publication
-router.put('/:id', protect, async (req, res) => {
+router.put('/:id', protect, requireActive, async (req, res) => {
   try {
     const post = await Post.findOne({ _id: req.params.id, userId: req.user._id });
     if (!post) return res.status(404).json({ success: false, message: 'Publication introuvable' });
@@ -430,7 +430,7 @@ router.delete('/:id', protect, async (req, res) => {
 });
 
 // POST /api/posts/:id/publish — publier maintenant
-router.post('/:id/publish', protect, async (req, res) => {
+router.post('/:id/publish', protect, requireActive, async (req, res) => {
   try {
     const post = await Post.findOne({ _id: req.params.id, userId: req.user._id });
     if (!post) return res.status(404).json({ success: false, message: 'Publication introuvable' });

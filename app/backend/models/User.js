@@ -20,6 +20,14 @@ const UserSchema = new mongoose.Schema({
   phone: { type: String },
   avatar: { type: String },
   isActive: { type: Boolean, default: true },
+  // Accès commercial. Comptes existants (plan absent) = accès illimité, rien ne change.
+  //  trial     : essai gratuit jusqu'à trialEndsAt
+  //  active    : abonné, jusqu'à subscriptionEndsAt (vide = sans fin)
+  //  blocked   : bloqué par OPTINET
+  //  unlimited : accès illimité
+  plan: { type: String, enum: ['trial', 'active', 'blocked', 'unlimited'] },
+  trialEndsAt: { type: Date },
+  subscriptionEndsAt: { type: Date },
   lastLogin: { type: Date },
 }, { timestamps: true });
 

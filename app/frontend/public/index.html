@@ -432,6 +432,7 @@ textarea.fi{resize:vertical;min-height:85px;}
 <body>
 
 <!-- ═══ NAV ═══ -->
+<div id="trial-banner" style="display:none;position:sticky;top:0;z-index:60;padding:9px 16px;font-size:13px;font-weight:700;text-align:center;"></div>
 <nav class="nav" id="main-nav" style="display:none;">
   <div class="brand" style="cursor:pointer;" title="Tableau de bord" onclick="goto('dashboard')">
     <img id="nav-logo" src="/assets/logo.png" alt="OPTINET">
@@ -1111,7 +1112,7 @@ textarea.fi{resize:vertical;min-height:85px;}
     </div>
     <div class="card" id="p-newuser-card" style="display:none;grid-column:1 / -1;">
       <div class="card-hd">Créer un compte utilisateur</div>
-      <div style="font-size:12px;color:#64748b;margin:-4px 0 12px;">Les inscriptions publiques sont fermées. Créez ici le compte d'une personne de confiance, puis transmettez-lui son mot de passe en privé : elle pourra le changer dans « Mon Profil ».</div>
+      <div style="font-size:12px;color:#64748b;margin:-4px 0 12px;">Créez ici le compte d'un client (accès actif, sans essai), puis transmettez-lui son mot de passe en privé : il pourra le changer dans « Mon Profil ».</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 16px;">
         <div class="fg"><label class="fl">Nom complet</label><input class="fi" type="text" id="nu-name"></div>
         <div class="fg"><label class="fl">Email</label><input class="fi" type="email" id="nu-email" autocomplete="off"></div>
@@ -1120,6 +1121,11 @@ textarea.fi{resize:vertical;min-height:85px;}
         <div class="fg"><label class="fl">Mot de passe provisoire (10 caractères min.)</label><input class="fi" type="password" id="nu-pw" autocomplete="new-password"></div>
       </div>
       <button class="btn btn-p" onclick="createUser()">Créer le compte</button>
+    </div>
+    <div class="card" id="p-clients-card" style="display:none;grid-column:1 / -1;">
+      <div class="card-hd" style="display:flex;justify-content:space-between;align-items:center;">Clients OPTIPUB <button class="btn btn-o" style="padding:4px 10px;font-size:11px;" onclick="loadClients()">Actualiser</button></div>
+      <div style="font-size:12px;color:#64748b;margin:-4px 0 10px;">Chaque inscrit a 24 h d'essai gratuit, puis la publication est bloquée. Activez ici les clients qui ont payé.</div>
+      <div id="clients-list" style="overflow-x:auto;font-size:12.5px;">Chargement…</div>
     </div>
   </div>
 </div>
@@ -1200,6 +1206,7 @@ async function api(method, path, body=null) {
   const r = await fetch(API + path, opts);
   const data = await r.json();
   if (!data.success && r.status === 401) { logout(); throw new Error('Non autorisé'); }
+  if (!data.success && r.status === 402) { if (USER) { USER.access = {...(USER.access||{}), active:false, plan: data.plan || 'trial'}; renderAccess(); } }
   return data;
 }
 
@@ -1265,7 +1272,7 @@ async function doRegister() {
     localStorage.setItem('optipub_token',TOKEN);
     localStorage.setItem('optipub_user',JSON.stringify(USER));
     initApp();
-    toast('Compte créé ! Bienvenue sur OPTIPUB','ok');
+    toast(d.message || 'Compte créé ! Bienvenue sur OPTIPUB','ok');
   } catch(e) { errEl.textContent=e.message; errEl.style.display='block'; }
 }
 
@@ -1287,6 +1294,32 @@ function initApp() {
   document.getElementById('nav-ava').innerHTML = '<img src="/assets/logo-icon.png" alt="OPTINET" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">';
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   goto('dashboard');
+  refreshAccess();
+}
+
+// ── Essai gratuit / abonnement ──────────────────────────────
+function renderAccess() {
+  const b = document.getElementById('trial-banner');
+  const a = USER && USER.access;
+  if (!a || USER.isOwner || a.plan === 'owner' || a.plan === 'unlimited') { b.style.display = 'none'; return; }
+  const contact = ' Contactez OPTINET : +228 90 74 84 65.';
+  if (!a.active) {
+    b.style.background = '#fde8e8'; b.style.color = '#9b1c1c';
+    b.textContent = (a.plan === 'blocked' ? 'Votre compte est suspendu.' : 'Votre essai gratuit est terminé : la publication est bloquée.') + contact;
+  } else if (a.endsAt) {
+    const h = Math.max(0, Math.round((new Date(a.endsAt) - Date.now()) / 3600000));
+    const left = h >= 48 ? Math.round(h / 24) + ' jours' : h + ' h';
+    b.style.background = a.plan === 'trial' ? '#e6f6f8' : '#eef6ee'; b.style.color = a.plan === 'trial' ? '#006b7d' : '#1e6b2e';
+    b.textContent = (a.plan === 'trial' ? 'Essai gratuit : il vous reste ' : 'Abonnement actif : il reste ') + left + '.' + (a.plan === 'trial' ? ' Pour continuer après l\'essai, contactez OPTINET : +228 90 74 84 65.' : '');
+  } else { b.style.display = 'none'; return; }
+  b.style.display = 'block';
+}
+async function refreshAccess() {
+  try {
+    const d = await api('GET','/auth/me');
+    if (d.success) { USER = {...USER, isOwner: !!d.user.isOwner, access: d.user.access}; localStorage.setItem('optipub_user', JSON.stringify(USER)); }
+  } catch (_) {}
+  renderAccess();
 }
 
 // ── Studio (Journal) ───────────────────────────────────────
@@ -1945,7 +1978,10 @@ function loadProfile() {
     if (!d.success) return;
     USER = {...USER, isOwner: !!d.user.isOwner};
     localStorage.setItem('optipub_user', JSON.stringify(USER));
+    USER.access = d.user.access;
     document.getElementById('p-newuser-card').style.display = USER.isOwner ? '' : 'none';
+    document.getElementById('p-clients-card').style.display = USER.isOwner ? '' : 'none';
+    if (USER.isOwner) loadClients();
   }).catch(() => {});
   document.getElementById('p-name').value    = USER.name || '';
   document.getElementById('p-company').value = USER.company || '';
@@ -1967,6 +2003,32 @@ async function updateProfile() {
   } else toast(d.message,'err');
 }
 
+function accessLabel(a) {
+  if (!a) return '';
+  const d = a.endsAt ? new Date(a.endsAt).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+  if (a.plan === 'owner') return '<b style="color:#006b7d">OPTINET</b>';
+  if (a.plan === 'unlimited') return '<b style="color:#1e6b2e">Illimité</b>';
+  if (a.plan === 'blocked') return '<b style="color:#9b1c1c">Bloqué</b>';
+  if (a.plan === 'trial') return a.active ? 'Essai jusqu\'au ' + d : '<b style="color:#9b1c1c">Essai terminé</b>';
+  return a.active ? 'Abonné' + (d ? ' jusqu\'au ' + d : '') : '<b style="color:#9b1c1c">Abonnement expiré</b>';
+}
+async function loadClients() {
+  const box = document.getElementById('clients-list');
+  const d = await api('GET','/auth/users');
+  if (!d.success) { box.textContent = d.message || 'Erreur'; return; }
+  if (!d.users.length) { box.textContent = 'Aucun client.'; return; }
+  box.innerHTML = '<table style="width:100%;border-collapse:collapse;"><tr style="text-align:left;color:#64748b;"><th style="padding:6px;">Client</th><th>Inscrit le</th><th>Accès</th><th></th></tr>' +
+    d.users.map(u => '<tr style="border-top:1px solid #e5eaf0;"><td style="padding:6px;">' + escHtml(u.name||'') + '<br><span style="color:#64748b;">' + escHtml(u.email||'') + (u.phone ? ' · ' + escHtml(u.phone) : '') + '</span></td>' +
+      '<td>' + (u.createdAt ? new Date(u.createdAt).toLocaleDateString('fr-FR') : '') + '</td><td>' + accessLabel(u.access) + '</td><td style="white-space:nowrap;">' +
+      (u.isOwner ? '' : ['extend:30:+30 jours','unlimited::Illimité','block::Bloquer'].map(x => { const [a,n,l] = x.split(':'); return '<button class="btn btn-o" style="padding:3px 8px;font-size:11px;margin:2px;" onclick="setAccess(\'' + u.id + '\',\'' + a + '\',' + (n||0) + ')">' + l + '</button>'; }).join('')) +
+      '</td></tr>').join('') + '</table>';
+}
+async function setAccess(id, action, days) {
+  if (action === 'block' && !confirm('Bloquer ce client ? Il ne pourra plus publier.')) return;
+  const d = await api('PUT','/auth/users/' + id + '/access', { action, days });
+  if (d.success) { toast('Accès mis à jour','ok'); loadClients(); } else toast(d.message || 'Erreur','err');
+}
+
 async function createUser() {
   const v = id => document.getElementById(id).value.trim();
   if (v('nu-pw').length < 10) { toast('Mot de passe : 10 caractères minimum','err'); return; }
@@ -1974,7 +2036,7 @@ async function createUser() {
     name: v('nu-name'), email: v('nu-email'), company: v('nu-company'), phone: v('nu-phone'), password: document.getElementById('nu-pw').value,
   });
   if (d.success) {
-    toast('Compte créé pour ' + d.user.email,'ok');
+    toast('Compte créé pour ' + d.user.email,'ok'); loadClients();
     ['nu-name','nu-email','nu-company','nu-phone','nu-pw'].forEach(id=>document.getElementById(id).value='');
   } else toast(d.message || 'Erreur','err');
 }

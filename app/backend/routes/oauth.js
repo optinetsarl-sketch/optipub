@@ -2,7 +2,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const SocialAccount = require('../models/SocialAccount');
 const User = require('../models/User');
-const { protect } = require('../middleware/auth');
+const { protect, requireActive } = require('../middleware/auth');
 const facebook = require('../services/facebook');
 const linkedin = require('../services/linkedin');
 const xOAuth = require('../services/x');
@@ -210,7 +210,7 @@ router.get('/facebook/callback', async (req, res) => {
 });
 
 // GET /api/oauth/youtube/start — démarre le flux OAuth Google/YouTube
-router.get('/youtube/start', protect, (req, res) => {
+router.get('/youtube/start', protect, requireActive, (req, res) => {
   if (!youtube.isConfigured()) {
     return res.status(500).send('<h2>Configuration manquante</h2><p>Ajoutez GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET et GOOGLE_REDIRECT_URI dans le .env local.</p>');
   }

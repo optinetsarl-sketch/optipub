@@ -1,7 +1,7 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const SocialAccount = require('../models/SocialAccount');
-const { protect, ownerOnly } = require('../middleware/auth');
+const { protect, ownerOnly, requireActive } = require('../middleware/auth');
 const facebook = require('../services/facebook');
 const linkedin = require('../services/linkedin');
 const xOAuth = require('../services/x');
@@ -61,7 +61,7 @@ router.get('/', protect, async (req, res) => {
 });
 
 // POST /api/accounts — ajouter/connecter un compte (manuel ou via OAuth)
-router.post('/', protect, async (req, res) => {
+router.post('/', protect, requireActive, async (req, res) => {
   try {
     const { platform, accountName, accountId, accessToken, refreshToken, tokenExpiresAt, followersCount, metadata } = req.body;
 
@@ -87,7 +87,7 @@ router.delete('/:platform', protect, async (req, res) => {
 });
 
 // PUT /api/accounts/:platform/refresh — renouveler le token
-router.put('/:platform/refresh', protect, async (req, res) => {
+router.put('/:platform/refresh', protect, requireActive, async (req, res) => {
   try {
     const account = await SocialAccount.findOne({ userId: req.user._id, platform: req.params.platform });
     if (!account) return res.status(404).json({ success: false, message: 'Compte introuvable' });
@@ -181,7 +181,7 @@ router.post('/website/connect', protect, ownerOnly, async (req, res) => {
 });
 
 // POST /api/accounts/facebook-personal/sync — activer le profil personnel depuis le compte Facebook connecté
-router.post('/facebook-personal/sync', protect, async (req, res) => {
+router.post('/facebook-personal/sync', protect, requireActive, async (req, res) => {
   try {
     const fbAccount = await SocialAccount.findOne({ userId: req.user._id, platform: 'facebook', status: 'connected' });
     if (!fbAccount || !fbAccount.accessToken) {
@@ -225,7 +225,7 @@ router.post('/facebook-personal/sync', protect, async (req, res) => {
 });
 
 // GET /api/accounts/oauth/:platform — initier OAuth
-router.get('/oauth/:platform', protect, (req, res) => {
+router.get('/oauth/:platform', protect, requireActive, (req, res) => {
   const platform = req.params.platform;
   const requiredConfig = {
     facebook: ['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'FACEBOOK_REDIRECT_URI'],

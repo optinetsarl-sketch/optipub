@@ -45,9 +45,38 @@ const ownerOnly = async (req, res, next) => {
   res.status(403).json({ success: false, message: 'Action réservée à l\'équipe OPTINET' });
 };
 
+// État d'accès d'un compte (le propriétaire OPTINET n'est jamais limité)
+async function accessStatus(user) {
+  if (await isOwner(user)) return { active: true, plan: 'owner', endsAt: null };
+  const now = Date.now();
+  const plan = user.plan || 'unlimited';
+  if (plan === 'blocked') return { active: false, plan, endsAt: null };
+  if (plan === 'trial') {
+    const end = user.trialEndsAt ? new Date(user.trialEndsAt) : null;
+    return { active: !!end && now < end.getTime(), plan, endsAt: end };
+  }
+  if (plan === 'active') {
+    const end = user.subscriptionEndsAt ? new Date(user.subscriptionEndsAt) : null;
+    return { active: !end || now < end.getTime(), plan, endsAt: end };
+  }
+  return { active: true, plan: 'unlimited', endsAt: null };
+}
+
+// Bloque publier / connecter / envoyer des médias quand l'essai ou l'abonnement est terminé
+const requireActive = async (req, res, next) => {
+  const st = await accessStatus(req.user);
+  if (st.active) return next();
+  res.status(402).json({
+    success: false, accessExpired: true, plan: st.plan,
+    message: st.plan === 'blocked'
+      ? 'Votre compte est suspendu. Contactez OPTINET : +228 90 74 84 65.'
+      : 'Votre période d\'essai est terminée. Pour continuer à publier, contactez OPTINET : +228 90 74 84 65.',
+  });
+};
+
 const adminOnly = (req, res, next) => {
   if (req.user && req.user.role === 'admin') return next();
   res.status(403).json({ success: false, message: 'Accès réservé aux administrateurs' });
 };
 
-module.exports = { protect, adminOnly, ownerOnly, isOwner };
+module.exports = { protect, adminOnly, ownerOnly, isOwner, accessStatus, requireActive };
