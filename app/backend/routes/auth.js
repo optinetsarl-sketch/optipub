@@ -2,11 +2,10 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const User = require('../models/User');
-const { protect, ownerOnly, isOwner, accessStatus } = require('../middleware/auth');
+const { protect, ownerOnly, isOwner, accessStatus, TRIAL_PUBLICATIONS } = require('../middleware/auth');
 
-// Inscriptions ouvertes par défaut, avec un essai gratuit (REGISTRATION_OPEN=false pour les fermer).
+// Inscriptions ouvertes par défaut, avec un essai gratuit de 3 publications (REGISTRATION_OPEN=false pour les fermer).
 const registrationOpen = () => String(process.env.REGISTRATION_OPEN || 'true').toLowerCase() !== 'false';
-const TRIAL_HOURS = () => Math.max(1, Number(process.env.TRIAL_HOURS) || 24);
 
 // Limite simple des tentatives de connexion : 10 essais / 15 min par IP + email.
 const attempts = new Map();
@@ -40,13 +39,10 @@ router.post('/register', [
     const exists = await User.findOne({ email });
     if (exists) return res.status(400).json({ success: false, message: 'Email déjà utilisé' });
 
-    const user = await User.create({
-      name, email, password, company, phone, role: 'user',
-      plan: 'trial', trialEndsAt: new Date(Date.now() + TRIAL_HOURS() * 3600 * 1000),
-    });
+    const user = await User.create({ name, email, password, company, phone, role: 'user', plan: 'trial' });
     res.status(201).json({
       success: true,
-      message: `Compte créé : essai gratuit de ${TRIAL_HOURS()} h activé`,
+      message: `Compte créé : ${TRIAL_PUBLICATIONS()} publications gratuites pour essayer OPTIPUB`,
       token: generateToken(user._id),
       user: { id: user._id, name: user.name, email: user.email, role: user.role, company: user.company, isOwner: false, access: await accessStatus(user) }
     });
@@ -90,7 +86,7 @@ router.post('/login', [
 
 // GET /api/auth/config — l'interface sait si l'inscription est ouverte
 router.get('/config', (req, res) => {
-  res.json({ success: true, registrationOpen: registrationOpen(), trialHours: TRIAL_HOURS() });
+  res.json({ success: true, registrationOpen: registrationOpen(), trialPublications: TRIAL_PUBLICATIONS() });
 });
 
 // GET /api/auth/me
@@ -135,7 +131,7 @@ router.get('/users', protect, ownerOnly, async (req, res) => {
 });
 
 // PUT /api/auth/users/:id/access — activer, prolonger, bloquer un client
-// body: { action: 'extend', days } | { action: 'unlimited' } | { action: 'block' } | { action: 'trial', hours }
+// body: { action: 'extend', days } | { action: 'unlimited' } | { action: 'block' }
 router.put('/users/:id/access', protect, ownerOnly, async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
@@ -152,9 +148,6 @@ router.put('/users/:id/access', protect, ownerOnly, async (req, res) => {
       user.plan = 'unlimited'; user.subscriptionEndsAt = undefined;
     } else if (action === 'block') {
       user.plan = 'blocked';
-    } else if (action === 'trial') {
-      const hours = Math.min(720, Math.max(1, Number(req.body.hours) || TRIAL_HOURS()));
-      user.plan = 'trial'; user.trialEndsAt = new Date(Date.now() + hours * 3600 * 1000);
     } else {
       return res.status(400).json({ success: false, message: 'Action inconnue' });
     }

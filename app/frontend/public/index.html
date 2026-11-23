@@ -1088,6 +1088,40 @@ textarea.fi{resize:vertical;min-height:85px;}
 </div>
 
 <!-- ═══ PROFIL ═══ -->
+<div id="page-subscription" class="page">
+  <div style="max-width:640px;margin:0 auto;">
+    <h1 class="page-h1" style="margin-bottom:6px;">Abonnement OPTIPUB</h1>
+    <p style="color:#475569;margin:0 0 18px;">Continuez à publier vos photos et vidéos sur tous vos réseaux, en un clic.</p>
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-hd" id="sub-status">Votre essai</div>
+      <div id="sub-detail" style="font-size:14px;color:#334155;line-height:1.6;"></div>
+    </div>
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-hd">Ce que comprend l'abonnement</div>
+      <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.9;color:#334155;">
+        <li>Publications illimitées (photos et vidéos)</li>
+        <li>Facebook, Instagram, LinkedIn et YouTube depuis un seul écran</li>
+        <li>Vos comptes et vos médias restent privés, dans votre espace</li>
+        <li>Assistance OPTINET</li>
+      </ul>
+      <div style="margin-top:12px;font-size:14px;"><b>Tarif :</b> <span id="sub-price">communiqué par OPTINET</span></div>
+    </div>
+    <div class="card">
+      <div class="card-hd">Comment s'abonner</div>
+      <ol style="margin:0 0 14px;padding-left:18px;font-size:14px;line-height:1.9;color:#334155;">
+        <li>Contactez OPTINET par WhatsApp ou par téléphone.</li>
+        <li>Réglez votre abonnement selon les indications données.</li>
+        <li>OPTINET active votre compte : vous pouvez publier à nouveau.</li>
+      </ol>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a class="btn btn-p" href="https://wa.me/22890748465?text=Bonjour%20OPTINET%2C%20je%20souhaite%20m%27abonner%20%C3%A0%20OPTIPUB." target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn btn-o" href="tel:+22890748465">Appeler +228 90 74 84 65</a>
+        <a class="btn btn-o" href="mailto:optinetsarl@gmail.com?subject=Abonnement%20OPTIPUB">optinetsarl@gmail.com</a>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="page-profile" class="page">
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
     <img src="/assets/logo.png" style="height:34px;border-radius:7px;" alt="">
@@ -1124,7 +1158,7 @@ textarea.fi{resize:vertical;min-height:85px;}
     </div>
     <div class="card" id="p-clients-card" style="display:none;grid-column:1 / -1;">
       <div class="card-hd" style="display:flex;justify-content:space-between;align-items:center;">Clients OPTIPUB <button class="btn btn-o" style="padding:4px 10px;font-size:11px;" onclick="loadClients()">Actualiser</button></div>
-      <div style="font-size:12px;color:#64748b;margin:-4px 0 10px;">Chaque inscrit a 24 h d'essai gratuit, puis la publication est bloquée. Activez ici les clients qui ont payé.</div>
+      <div style="font-size:12px;color:#64748b;margin:-4px 0 10px;">Chaque inscrit a 3 publications gratuites ; la 4e est refusée et il est invité à s'abonner. Activez ici les clients qui ont payé.</div>
       <div id="clients-list" style="overflow-x:auto;font-size:12.5px;">Chargement…</div>
     </div>
   </div>
@@ -1206,7 +1240,7 @@ async function api(method, path, body=null) {
   const r = await fetch(API + path, opts);
   const data = await r.json();
   if (!data.success && r.status === 401) { logout(); throw new Error('Non autorisé'); }
-  if (!data.success && r.status === 402) { if (USER) { USER.access = {...(USER.access||{}), active:false, plan: data.plan || 'trial'}; renderAccess(); } }
+  if (!data.success && r.status === 402) { if (USER) { USER.access = {...(USER.access||{}), active:false, plan: data.plan || 'trial'}; renderAccess(); } setTimeout(() => goto('subscription'), 300); }
   return data;
 }
 
@@ -1224,6 +1258,7 @@ function goto(page, tab) {
   if (page === 'accounts') loadAccounts();
   if (page === 'hashtags') loadHashtags();
   if (page === 'profile') loadProfile();
+  if (page === 'subscription') loadSubscription();
   if (page === 'noel') loadNoelPage();
 }
 
@@ -1303,17 +1338,22 @@ function renderAccess() {
   const a = USER && USER.access;
   if (!a || USER.isOwner || a.plan === 'owner' || a.plan === 'unlimited') { b.style.display = 'none'; return; }
   const contact = ' Contactez OPTINET : +228 90 74 84 65.';
+  const btn = ' <a href="#" onclick="goto(\'subscription\');return false;" style="margin-left:8px;padding:3px 10px;border-radius:6px;background:#0b6b7d;color:#fff;text-decoration:none;">Voir l\'abonnement</a>';
   if (!a.active) {
     b.style.background = '#fde8e8'; b.style.color = '#9b1c1c';
-    b.textContent = (a.plan === 'blocked' ? 'Votre compte est suspendu.' : 'Votre essai gratuit est terminé : la publication est bloquée.') + contact;
+    b.innerHTML = (a.plan === 'blocked' ? 'Votre compte est suspendu.' + contact : 'Vous avez utilisé vos ' + (a.limit || 3) + ' publications gratuites : abonnez-vous pour continuer.') + btn;
+  } else if (a.plan === 'trial') {
+    b.style.background = '#e6f6f8'; b.style.color = '#006b7d';
+    b.innerHTML = 'Essai gratuit : ' + a.remaining + ' publication' + (a.remaining > 1 ? 's' : '') + ' restante' + (a.remaining > 1 ? 's' : '') + ' sur ' + a.limit + '.' + btn;
   } else if (a.endsAt) {
     const h = Math.max(0, Math.round((new Date(a.endsAt) - Date.now()) / 3600000));
     const left = h >= 48 ? Math.round(h / 24) + ' jours' : h + ' h';
     b.style.background = a.plan === 'trial' ? '#e6f6f8' : '#eef6ee'; b.style.color = a.plan === 'trial' ? '#006b7d' : '#1e6b2e';
-    b.textContent = (a.plan === 'trial' ? 'Essai gratuit : il vous reste ' : 'Abonnement actif : il reste ') + left + '.' + (a.plan === 'trial' ? ' Pour continuer après l\'essai, contactez OPTINET : +228 90 74 84 65.' : '');
+    b.textContent = 'Abonnement actif : il reste ' + left + '.';
   } else { b.style.display = 'none'; return; }
   b.style.display = 'block';
 }
+setInterval(() => { if (TOKEN && USER && !USER.isOwner) refreshAccess(); }, 60000);
 async function refreshAccess() {
   try {
     const d = await api('GET','/auth/me');
@@ -1972,6 +2012,18 @@ function editPost(id) {
 }
 
 // ── Profil ────────────────────────────────────────────────
+function loadSubscription() {
+  const a = (USER && USER.access) || {};
+  const st = document.getElementById('sub-status'), dt = document.getElementById('sub-detail');
+  if (a.plan === 'trial') {
+    st.textContent = a.active ? 'Essai gratuit en cours' : 'Essai gratuit terminé';
+    dt.innerHTML = 'Publications utilisées : <b>' + (a.used || 0) + ' / ' + (a.limit || 3) + '</b>.' + (a.active ? '' : '<br>Pour publier à nouveau, abonnez-vous ci-dessous.');
+  } else if (a.plan === 'blocked') { st.textContent = 'Compte suspendu'; dt.textContent = 'Contactez OPTINET pour réactiver votre compte.'; }
+  else if (a.plan === 'active') { st.textContent = a.active ? 'Abonnement actif' : 'Abonnement expiré'; dt.textContent = a.endsAt ? 'Fin : ' + new Date(a.endsAt).toLocaleDateString('fr-FR') : 'Sans date de fin.'; }
+  else { st.textContent = 'Accès illimité'; dt.textContent = 'Votre compte n\'a pas de limite.'; }
+  refreshAccess().then(() => { if ((USER.access||{}).used !== a.used) loadSubscription(); });
+}
+
 function loadProfile() {
   if (!USER) return;
   api('GET','/auth/me').then(d => {
@@ -2009,7 +2061,7 @@ function accessLabel(a) {
   if (a.plan === 'owner') return '<b style="color:#006b7d">OPTINET</b>';
   if (a.plan === 'unlimited') return '<b style="color:#1e6b2e">Illimité</b>';
   if (a.plan === 'blocked') return '<b style="color:#9b1c1c">Bloqué</b>';
-  if (a.plan === 'trial') return a.active ? 'Essai jusqu\'au ' + d : '<b style="color:#9b1c1c">Essai terminé</b>';
+  if (a.plan === 'trial') return a.active ? 'Essai : ' + a.used + ' / ' + a.limit + ' publications' : '<b style="color:#9b1c1c">Essai terminé (' + a.used + ' / ' + a.limit + ')</b>';
   return a.active ? 'Abonné' + (d ? ' jusqu\'au ' + d : '') : '<b style="color:#9b1c1c">Abonnement expiré</b>';
 }
 async function loadClients() {

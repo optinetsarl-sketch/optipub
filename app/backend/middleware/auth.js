@@ -45,6 +45,9 @@ const ownerOnly = async (req, res, next) => {
   res.status(403).json({ success: false, message: 'Action réservée à l\'équipe OPTINET' });
 };
 
+// Essai gratuit : nombre de publications réussies autorisées (photo ou vidéo)
+const TRIAL_PUBLICATIONS = () => Math.max(1, Number(process.env.TRIAL_PUBLICATIONS) || 3);
+
 // État d'accès d'un compte (le propriétaire OPTINET n'est jamais limité)
 async function accessStatus(user) {
   if (await isOwner(user)) return { active: true, plan: 'owner', endsAt: null };
@@ -52,8 +55,10 @@ async function accessStatus(user) {
   const plan = user.plan || 'unlimited';
   if (plan === 'blocked') return { active: false, plan, endsAt: null };
   if (plan === 'trial') {
-    const end = user.trialEndsAt ? new Date(user.trialEndsAt) : null;
-    return { active: !!end && now < end.getTime(), plan, endsAt: end };
+    const Post = require('../models/Post');
+    const limit = TRIAL_PUBLICATIONS();
+    const used = await Post.countDocuments({ userId: user._id, status: { $in: ['published', 'partial'] } });
+    return { active: used < limit, plan, endsAt: null, used, limit, remaining: Math.max(0, limit - used) };
   }
   if (plan === 'active') {
     const end = user.subscriptionEndsAt ? new Date(user.subscriptionEndsAt) : null;
@@ -70,7 +75,7 @@ const requireActive = async (req, res, next) => {
     success: false, accessExpired: true, plan: st.plan,
     message: st.plan === 'blocked'
       ? 'Votre compte est suspendu. Contactez OPTINET : +228 90 74 84 65.'
-      : 'Votre période d\'essai est terminée. Pour continuer à publier, contactez OPTINET : +228 90 74 84 65.',
+      : `Vous avez utilisé vos ${st.limit || 3} publications gratuites. Abonnez-vous pour continuer à publier.`,
   });
 };
 
@@ -79,4 +84,4 @@ const adminOnly = (req, res, next) => {
   res.status(403).json({ success: false, message: 'Accès réservé aux administrateurs' });
 };
 
-module.exports = { protect, adminOnly, ownerOnly, isOwner, accessStatus, requireActive };
+module.exports = { protect, adminOnly, ownerOnly, isOwner, accessStatus, requireActive, TRIAL_PUBLICATIONS };

@@ -21,7 +21,7 @@ const UserSchema = new mongoose.Schema({
   avatar: { type: String },
   isActive: { type: Boolean, default: true },
   // Accès commercial. Comptes existants (plan absent) = accès illimité, rien ne change.
-  //  trial     : essai gratuit jusqu'à trialEndsAt
+  //  trial     : essai gratuit, limité à TRIAL_PUBLICATIONS publications (3 par défaut)
   //  active    : abonné, jusqu'à subscriptionEndsAt (vide = sans fin)
   //  blocked   : bloqué par OPTINET
   //  unlimited : accès illimité
