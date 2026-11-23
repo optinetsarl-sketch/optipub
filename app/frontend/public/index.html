@@ -1105,12 +1105,32 @@ textarea.fi{resize:vertical;min-height:85px;}
         <li>Vos comptes et vos médias restent privés, dans votre espace</li>
         <li>Assistance OPTINET</li>
       </ul>
-      <div style="margin-top:12px;font-size:14px;"><b>Tarif :</b> <span id="sub-price">communiqué par OPTINET</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px;">
+      <div class="card" style="text-align:center;margin:0;">
+        <div style="font-weight:800;color:#0b3c6d;">1 mois</div>
+        <div style="font-size:26px;font-weight:900;margin:6px 0;">5 000 F</div>
+        <div style="font-size:12px;color:#64748b;">CFA · 5 000 F par mois</div>
+        <a class="btn btn-o" style="margin-top:10px;width:100%;" target="_blank" rel="noopener" href="https://wa.me/22890748465?text=Bonjour%20OPTINET%2C%20je%20souhaite%20l%27abonnement%20OPTIPUB%201%20mois%20(5%20000%20F%20CFA).">Choisir</a>
+      </div>
+      <div class="card" style="text-align:center;margin:0;">
+        <div style="font-weight:800;color:#0b3c6d;">6 mois</div>
+        <div style="font-size:26px;font-weight:900;margin:6px 0;">27 000 F</div>
+        <div style="font-size:12px;color:#64748b;">CFA · 4&nbsp;500&nbsp;F par mois · 10&nbsp;%&nbsp;d'économie</div>
+        <a class="btn btn-o" style="margin-top:10px;width:100%;" target="_blank" rel="noopener" href="https://wa.me/22890748465?text=Bonjour%20OPTINET%2C%20je%20souhaite%20l%27abonnement%20OPTIPUB%206%20mois%20(27%20000%20F%20CFA).">Choisir</a>
+      </div>
+      <div class="card" style="text-align:center;margin:0;border:2px solid #00a3b4;">
+        <div style="font-weight:800;color:#0b3c6d;">1 an</div>
+        <div><span style="display:inline-block;white-space:nowrap;font-size:11px;font-weight:700;background:#00a3b4;color:#fff;border-radius:999px;padding:2px 10px;margin-top:4px;">Le plus avantageux</span></div>
+        <div style="font-size:26px;font-weight:900;margin:6px 0;">50 000 F</div>
+        <div style="font-size:12px;color:#64748b;">CFA · ≈&nbsp;4&nbsp;167&nbsp;F par mois · 2&nbsp;mois offerts</div>
+        <a class="btn btn-p" style="margin-top:10px;width:100%;" target="_blank" rel="noopener" href="https://wa.me/22890748465?text=Bonjour%20OPTINET%2C%20je%20souhaite%20l%27abonnement%20OPTIPUB%201%20an%20(50%20000%20F%20CFA).">Choisir</a>
+      </div>
     </div>
     <div class="card">
       <div class="card-hd">Comment s'abonner</div>
       <ol style="margin:0 0 14px;padding-left:18px;font-size:14px;line-height:1.9;color:#334155;">
-        <li>Contactez OPTINET par WhatsApp ou par téléphone.</li>
+        <li>Choisissez votre formule ci-dessus : WhatsApp s'ouvre avec votre message prêt.</li>
         <li>Réglez votre abonnement selon les indications données.</li>
         <li>OPTINET active votre compte : vous pouvez publier à nouveau.</li>
       </ol>
@@ -1159,7 +1179,7 @@ textarea.fi{resize:vertical;min-height:85px;}
     </div>
     <div class="card" id="p-clients-card" style="display:none;grid-column:1 / -1;">
       <div class="card-hd" style="display:flex;justify-content:space-between;align-items:center;">Clients OPTIPUB <button class="btn btn-o" style="padding:4px 10px;font-size:11px;" onclick="loadClients()">Actualiser</button></div>
-      <div style="font-size:12px;color:#64748b;margin:-4px 0 10px;">Chaque inscrit a 3 publications gratuites et 2 comptes sociaux ; la 4e publication est refusée et il est invité à s'abonner. Activez ici les clients qui ont payé.</div>
+      <div style="font-size:12px;color:#64748b;margin:-4px 0 10px;">Chaque inscrit a 3 publications gratuites et 2 comptes sociaux ; la 4e publication est refusée et il est invité à s'abonner. Quand un client a payé, cliquez sur sa formule : +1 mois (5 000 F), +6 mois (27 000 F) ou +1 an (50 000 F).</div>
       <div id="clients-list" style="overflow-x:auto;font-size:12.5px;">Chargement…</div>
     </div>
   </div>
@@ -2073,7 +2093,7 @@ async function loadClients() {
   box.innerHTML = '<table style="width:100%;border-collapse:collapse;"><tr style="text-align:left;color:#64748b;"><th style="padding:6px;">Client</th><th>Inscrit le</th><th>Accès</th><th></th></tr>' +
     d.users.map(u => '<tr style="border-top:1px solid #e5eaf0;"><td style="padding:6px;">' + escHtml(u.name||'') + '<br><span style="color:#64748b;">' + escHtml(u.email||'') + (u.phone ? ' · ' + escHtml(u.phone) : '') + '</span></td>' +
       '<td>' + (u.createdAt ? new Date(u.createdAt).toLocaleDateString('fr-FR') : '') + '</td><td>' + accessLabel(u.access) + '</td><td style="white-space:nowrap;">' +
-      (u.isOwner ? '' : ['extend:30:+30 jours','unlimited::Illimité','block::Bloquer'].map(x => { const [a,n,l] = x.split(':'); return '<button class="btn btn-o" style="padding:3px 8px;font-size:11px;margin:2px;" onclick="setAccess(\'' + u.id + '\',\'' + a + '\',' + (n||0) + ')">' + l + '</button>'; }).join('')) +
+      (u.isOwner ? '' : ['extend:30:+1 mois','extend:182:+6 mois','extend:365:+1 an','unlimited::Illimité','block::Bloquer'].map(x => { const [a,n,l] = x.split(':'); return '<button class="btn btn-o" style="padding:3px 8px;font-size:11px;margin:2px;" onclick="setAccess(\'' + u.id + '\',\'' + a + '\',' + (n||0) + ')">' + l + '</button>'; }).join('')) +
       '</td></tr>').join('') + '</table>';
 }
 async function setAccess(id, action, days) {
