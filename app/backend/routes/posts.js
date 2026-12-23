@@ -489,6 +489,18 @@ async function publishToAllPlatforms(post, userId, allowSite = false) {
       return result;
     }
 
+    // Cas qui ne peuvent pas aboutir : on les signale comme « ignorés », pas comme des échecs
+    if (platform === 'facebook_personal') {
+      result.status = 'skipped';
+      result.error = 'Facebook n\'autorise plus la publication automatique sur un profil personnel (règle Meta). Publiez sur la Page.';
+      return result;
+    }
+    if (platform === 'youtube' && !getPostVideos(post).length) {
+      result.status = 'skipped';
+      result.error = 'Pas de vidéo dans cette publication : YouTube ignoré.';
+      return result;
+    }
+
     const account = await SocialAccount.findOne({ userId, platform, status: 'connected' });
 
     if (!account) {
@@ -555,6 +567,18 @@ async function publishToAllPlatforms(post, userId, allowSite = false) {
   // ── Publier tous les réseaux EN PARALLÈLE (au lieu d'un par un) ──
   const results = await Promise.all(post.targetPlatforms.map(publishOnePlatform));
 
+  // Jeton refusé par le réseau (mot de passe changé, session expirée…) :
+  // le compte passe en « expired » et le message devient compréhensible.
+  const TOKEN_KO = /validating access token|session has been invalidated|session.*expired|invalid_grant|invalid_token|token.*(expired|revoked)|401/i;
+  for (const r of results) {
+    if (r.status === 'failed' && r.error && TOKEN_KO.test(r.error)) {
+      const dependants = r.platform === 'facebook' ? ['facebook', 'instagram'] : [r.platform];
+      await SocialAccount.updateMany({ userId, platform: { $in: dependants }, status: 'connected' },
+                                     { $set: { status: 'expired' } }).catch(() => {});
+      r.error = 'Session expirée : reconnectez ce compte dans « Réseaux ». (' + r.error.slice(0, 120) + ')';
+    }
+  }
+
   // Reporter les résultats dans le post
   for (const result of results) {
     const idx = post.platformResults.findIndex(r => r.platform === result.platform);
@@ -567,7 +591,7 @@ async function publishToAllPlatforms(post, userId, allowSite = false) {
     }
   }
 
-  const allOk = results.every(r => r.status === 'published');
+  const allOk = results.some(r => r.status === 'published') && results.every(r => r.status === 'published' || r.status === 'skipped');
   const someOk = results.some(r => r.status === 'published');
   post.status = allOk ? 'published' : someOk ? 'partial' : 'failed';
   if (allOk || someOk) post.publishedAt = new Date();

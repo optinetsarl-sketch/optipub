@@ -751,13 +751,13 @@ textarea.fi{resize:vertical;min-height:85px;}
         <div class="card-hd card-hd-inline"><i data-ic="radio" data-size="16"></i> Plateformes cibles</div>
         <div class="psel" id="c-platforms">
           <div class="pchip fb on" data-p="facebook" onclick="toggleP(this)"><img src="/assets/icons/facebook.svg" class="brand-ic" width="16" height="16" alt="Facebook"> Facebook Page</div>
-          <div class="pchip fbp" data-p="facebook_personal" onclick="toggleP(this)"><img src="/assets/icons/facebook_personal.svg" class="brand-ic" width="16" height="16" alt="Facebook Perso"> Facebook Perso</div>
+          <div style="display:none" class="pchip fbp" data-p="facebook_personal" onclick="toggleP(this)"><img src="/assets/icons/facebook_personal.svg" class="brand-ic" width="16" height="16" alt="Facebook Perso"> Facebook Perso</div>
           <div class="pchip ig on" data-p="instagram" onclick="toggleP(this)"><img src="/assets/icons/instagram.svg" class="brand-ic" width="16" height="16" alt="Instagram"> Instagram</div>
           <div class="pchip li on" data-p="linkedin" onclick="toggleP(this)"><img src="/assets/icons/linkedin.svg" class="brand-ic" width="16" height="16" alt="LinkedIn"> LinkedIn</div>
           <div class="pchip yt" data-p="youtube" onclick="toggleP(this)"><img src="/assets/icons/youtube.svg" class="brand-ic" width="16" height="16" alt="YouTube"> YouTube</div>
           <div class="pchip web" data-p="website" onclick="toggleP(this)"><img src="/assets/icons/website.svg" class="brand-ic" width="16" height="16" alt="Site OPTINET"> Site OPTINET</div>
-          <div class="pchip x" data-p="x" onclick="toggleP(this)"><img src="/assets/icons/x.svg" class="brand-ic" width="16" height="16" alt="X"> X</div>
-          <div class="pchip tt" data-p="tiktok" onclick="toggleP(this)"><img src="/assets/icons/tiktok.svg" class="brand-ic" width="16" height="16" alt="TikTok"> TikTok</div>
+          <div style="display:none" class="pchip x" data-p="x" onclick="toggleP(this)"><img src="/assets/icons/x.svg" class="brand-ic" width="16" height="16" alt="X"> X</div>
+          <div style="display:none" class="pchip tt" data-p="tiktok" onclick="toggleP(this)"><img src="/assets/icons/tiktok.svg" class="brand-ic" width="16" height="16" alt="TikTok"> TikTok</div>
         </div>
       </div>
 
@@ -1597,7 +1597,7 @@ async function loadAccounts() {
         <div class="ach">
           <div class="ai" style="background:${on?'#E8FFF2':'#F5F5F5'};">${OPTIPUB_ICONS.platformImg(a.platform, a.platformInfo?.icon, 24)}</div>
           <div><div class="an">${a.platformInfo?.label||a.platform}</div>
-            <div class="as">${on?(a.accountName||'Connecté'):'Non connecté'}</div></div>
+            <div class="as">${on?(a.accountName||'Connecté'):(a.status==='expired'?'<span style="color:#b25e00;font-weight:700;">Session expirée — reconnectez</span>':'Non connecté')}</div></div>
           <div class="adot ${on?'on':'off'}"></div>
         </div>
         <div style="font-size:11px;color:var(--text-l);">${a.platformInfo?.api||''}</div>
@@ -1749,28 +1749,28 @@ const NOEL_TEMPLATES = [
     content: "Noël en Brousse 2026 — La magie des fêtes au cœur de nos communautés !\n\nEn cette période de réjouissances, toute l'équipe d'OPTINET SARLU se mobilise pour rapprocher les familles et connecter les cantons les plus reculés du Togo (Sokodé, Kara, Dapaong et villages environnants).\n\nGrâce à nos installations solaires autonomes et nos déploiements de fibre et réseaux sans fil, la joie de Noël s'accompagne d'une connexion haut débit stable et accessible à tous.\n\nParce que chaque sourire compte et que la technologie doit être un levier de solidarité, nous célébrons cette fin d'année aux côtés de nos frères et sœurs du terroir.\n\nJoyeux Noël à tous nos abonnés, partenaires et à toutes les familles togolaises !",
     short: 'Noël en Brousse 2026 : OPTINET apporte la magie des fêtes et le haut débit au cœur de nos cantons togolais !',
     tags: ['#NoelEnBrousse', '#NoelAuTogo', '#SolidariteTogo', '#OPTINET', '#InternetPourTous', '#Sokodé', '#Togo'],
-    platforms: ['facebook', 'facebook_personal', 'instagram', 'linkedin', 'youtube', 'website']
+    platforms: ['facebook', 'instagram', 'linkedin', 'youtube', 'website']
   },
   {
     title: 'Offre Spéciale Fêtes : Le Haut Débit & l\'Énergie Solaire à Prix Cadeau !',
     content: "CÉLÉBREZ LES FÊTES EN TOUTE SÉRÉNITÉ AVEC OPTINET SARLU !\n\nPour cette fin d'année 2026, profitez de notre Pack Spécial « Noël en Brousse » :\n- Kits Solaires autonomes pour un éclairage et une alimentation sans coupure\n- Routeurs 4G/5G & Wi-Fi longue portée pour connecter toute la concession\n- Réduction exceptionnelle de -20% sur les frais d'installation jusqu'au 5 Janvier !\n\nNe laissez pas les coupures gâcher vos réunions de famille. Offrez-vous le meilleur de la technologie togolaise.\n\nContactez notre service client ou rendez-vous dans nos agences de Sokodé et Lomé.",
     short: 'Promo Noël OPTINET : -20% sur vos kits solaires et installations Wi-Fi haut débit jusqu\'au 5 Janvier !',
     tags: ['#PromoNoel', '#BonPlanTogo', '#KitsSolaires', '#FibreOptique', '#OPTINET', '#NoelAuTogo'],
-    platforms: ['facebook', 'facebook_personal', 'instagram', 'linkedin', 'website']
+    platforms: ['facebook', 'instagram', 'linkedin', 'website']
   },
   {
     title: 'Vœux 2027 : Joyeux Noël & Excellente Nouvelle Année de la part d\'OPTINET !',
     content: "MEILLEURS VŒUX DE FIN D'ANNÉE 2026 & BONNE ANNÉE 2027 !\n\nAlors que l'année 2026 s'achève, la direction générale et l'ensemble du personnel d'OPTINET SARLU tiennent à exprimer leur profonde gratitude à tous leurs clients, partenaires institutionnels et abonnés.\n\nVotre fidélité et votre confiance sont le moteur de notre engagement quotidien à bâtir un Togo toujours plus connecté, innovant et prospère.\n\nQue ces fêtes de Noël illuminent vos foyers de paix, de santé, de prospérité et d'amour.\n\nExcellentes fêtes de fin d'année et vive 2027 sous le signe de l'excellence technologique !",
     short: 'OPTINET vous souhaite un Joyeux Noël et une année 2027 pleine de succès, d\'innovation et de bonheur !',
     tags: ['#Voeux2027', '#BonneAnnee2027', '#JoyeuxNoel', '#OPTINET', '#Togo', '#SolutionsTech'],
-    platforms: ['facebook', 'facebook_personal', 'instagram', 'linkedin', 'youtube', 'website']
+    platforms: ['facebook', 'instagram', 'linkedin', 'youtube', 'website']
   },
   {
     title: 'Continuité de Service 24h/7j : Nos Équipes sur le Terrain pendant les Réveillons !',
     content: "PENDANT QUE VOUS FÊTEZ, NOS TECHNICIENS VEILLENT SUR VOTRE RÉSEAU !\n\nÀ l'occasion des réveillons de Noël et du Nouvel An, OPTINET SARLU met en place un dispositif spécial d'astreinte 24h/24 et 7j/7 sur tout le territoire togolais.\n\nNos techniciens et ingénieurs réseau restent mobilisés sur le terrain, de Lomé aux confins des cantons de la Centrale et des Savanes, pour garantir la stabilité de vos communications avec vos proches à travers le monde.\n\nMerci à nos héros de l'ombre qui allient dévouement et professionnalisme pour que la fête continue sans interruption !",
     short: 'Permanence 24h/7j : Les techniciens OPTINET veillent sur votre connexion pendant toutes les fêtes de fin d\'année !',
     tags: ['#EquipeOPTINET', '#Terrain', '#TechnologieTogo', '#Assistance24h', '#NoelEnBrousse', '#OPTINET'],
-    platforms: ['facebook', 'facebook_personal', 'instagram', 'linkedin', 'youtube', 'website']
+    platforms: ['facebook', 'instagram', 'linkedin', 'youtube', 'website']
   }
 ];
 
@@ -1936,17 +1936,41 @@ async function savePost(status='draft') {
   } catch(e) { hideLoading(); toast(e.message,'err'); }
 }
 
-function openPublishModal() {
-  const platforms = [...document.querySelectorAll('.pchip.on')].map(el=>el.dataset.p);
+// État réel des comptes (connecté / expiré / non connecté) pour la fenêtre de confirmation
+let _accState = {};
+async function refreshAccState() {
+  try {
+    const d = await api('GET','/accounts');
+    if (d && d.success) { _accState = {}; d.accounts.forEach(a => { _accState[a.platform] = a.status || 'disconnected'; }); }
+  } catch(e) {}
+}
+function accBadge(p) {
+  if (p === 'website' || p === 'journal') return '<span class="bdg b-pub" style="margin-left:auto;">OK</span>';
+  const st = _accState[p];
+  if (st === 'connected') return '<span class="bdg b-pub" style="margin-left:auto;">OK</span>';
+  if (st === 'expired') return '<span class="bdg" style="margin-left:auto;background:#fff1d6;color:#b25e00;">À reconnecter</span>';
+  return '<span class="bdg" style="margin-left:auto;background:#eee;color:#777;">Non connecté</span>';
+}
+const UNSUPPORTED = ['facebook_personal', 'x', 'tiktok'];   // pas publiables pour l'instant
+function readyPlatforms(list) {
+  return list.filter(p => !UNSUPPORTED.includes(p)).filter(p => p === 'website' || p === 'journal' || _accState[p] === 'connected' || _accState[p] === undefined);
+}
+
+async function openPublishModal() {
+  const platforms = [...document.querySelectorAll('.pchip.on')].map(el=>el.dataset.p).filter(p => !UNSUPPORTED.includes(p));
   if (!platforms.length) { toast('Sélectionnez au moins une plateforme','err'); return; }
+  await refreshAccState();
   const labels = { facebook:'Facebook (Page OPTINET)', facebook_personal:'Facebook (Profil Perso)', instagram:'Instagram (@optinet_togo)', linkedin:'LinkedIn (OPTINET SARLU)', youtube:'YouTube (@OptinetSarlu)', website:'Site Web (optinet-sarlu.ginolux.com)', journal:'Site — Journal',
                    x:'X (@optinet)', tiktok:'TikTok (@optinet_togo)', whatsapp_status:'WhatsApp Status (+228 90 74 84 65)', whatsapp_channel:'Canal OPTINET' };
   document.getElementById('pub-modal-platforms').innerHTML = platforms.map(p=>
     `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
       ${OPTIPUB_ICONS.brandImg(p, 20)}
       <span style="font-size:13px;font-weight:700;">${labels[p]||p}</span>
-      <span class="bdg b-pub" style="margin-left:auto;">OK</span>
-    </div>`).join('');
+      ${accBadge(p)}
+    </div>`).join('')
+    + (readyPlatforms(platforms).length < platforms.length
+       ? '<div style="margin-top:10px;padding:9px 11px;border-radius:9px;background:#fff7e8;color:#8a5a00;font-size:12px;line-height:1.45;">Les comptes « Non connecté » ou « À reconnecter » seront ignorés. Reconnectez-les dans <b>Réseaux</b>.</div>'
+       : '');
   const btn = document.getElementById('pub-confirm-btn');
   if (btn) { btn.innerHTML = PUB_BTN_HTML(); btn.disabled = false; btn.setAttribute('onclick', 'doPublish()'); }
   document.getElementById('pub-modal').classList.add('open');
@@ -1973,7 +1997,8 @@ async function doPublish() {
   const btn = document.getElementById('pub-confirm-btn');
   const data = getPostData('published');
   if (!data.title || !data.content) { toast('Titre et contenu requis','err'); return; }
-  if (!data.targetPlatforms || !data.targetPlatforms.length) { toast('Sélectionnez au moins un réseau','err'); return; }
+  data.targetPlatforms = readyPlatforms(data.targetPlatforms || []);
+  if (!data.targetPlatforms.length) { toast('Aucun des réseaux choisis n\'est connecté. Ouvrez « Réseaux » pour les connecter.','err'); return; }
   btn.innerHTML='<span class="spin"></span>Publication...'; btn.disabled=true;
   showPublishProgress(data.targetPlatforms);
   try {
@@ -2005,10 +2030,11 @@ function showPublishResults(results) {
       if(r.publishedUrl){ const urls=String(r.publishedUrl).split(' | ').filter(Boolean);
         extra=urls.map((u,i)=>`<a href="${u}" target="_blank" style="color:var(--teal-d);font-weight:700;">Voir${urls.length>1?' '+(i+1):''}</a>`).join(' · '); }
     } else if(r.status==='skipped'){ badge='<span class="bdg" style="background:#eee;color:#888;">Ignoré</span>'; extra=`<span style="color:#888;">${(r.errorMessage||r.error||'non implémenté').substring(0,90)}</span>`; }
-    else { badge='<span class="bdg" style="background:#fde2e2;color:#c0392b;">Échec</span>'; extra=`<span style="color:#c0392b;">${(r.errorMessage||r.error||'').substring(0,90)}</span>`; }
+    else { badge='<span class="bdg" style="background:#fde2e2;color:#c0392b;">Échec</span>'; extra=`<span style="color:#c0392b;">${escHtml((r.errorMessage||r.error||'').substring(0,220))}</span>`; }
+    const fail = r.status!=='published';
     return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap;">
       ${OPTIPUB_ICONS.brandImg(r.platform, 20)}<b style="font-size:13px;">${labels[r.platform]||r.platform}</b>
-      ${badge}<span style="margin-left:auto;font-size:11px;text-align:right;">${extra}</span></div>`;
+      ${badge}<span style="${fail?'flex:1 1 100%;padding-left:28px;text-align:left;line-height:1.4;':'margin-left:auto;text-align:right;'}font-size:11.5px;">${extra}</span></div>`;
   }).join('') || '<p>Aucun réseau ciblé.</p>';
   document.getElementById('pub-modal-platforms').innerHTML=`<div style="font-weight:800;margin-bottom:12px;font-size:14px;display:flex;align-items:center;gap:7px;">${OPTIPUB_ICONS.uiIcon('bar-chart', 16)} Résultat par réseau</div>`+rows;
   const btn=document.getElementById('pub-confirm-btn');
