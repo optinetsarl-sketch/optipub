@@ -56,7 +56,35 @@ async function getChannelInfo(accessToken) {
   return { id: channel.id, title: channel.snippet && channel.snippet.title };
 }
 
-async function publish({ token, refreshToken, title, description, filePath, tags = [], privacy = 'private' }) {
+// Ajoute une vidéo à la playlist portant ce titre (créée si elle n'existe pas).
+// N'échoue jamais la publication : renvoie un avertissement en cas de souci.
+async function addToPlaylist(youtube, videoId, playlistTitle) {
+  try {
+    let playlistId = null, pageToken;
+    do {
+      const r = await youtube.playlists.list({ part: ['snippet'], mine: true, maxResults: 50, pageToken });
+      const found = (r.data.items || []).find(p => (p.snippet.title || '').trim().toLowerCase() === playlistTitle.toLowerCase());
+      if (found) playlistId = found.id;
+      pageToken = r.data.nextPageToken;
+    } while (!playlistId && pageToken);
+    if (!playlistId) {
+      const created = await youtube.playlists.insert({
+        part: ['snippet', 'status'],
+        requestBody: { snippet: { title: playlistTitle, description: 'OPTINET SARLU — ' + playlistTitle }, status: { privacyStatus: 'public' } },
+      });
+      playlistId = created.data.id;
+    }
+    await youtube.playlistItems.insert({
+      part: ['snippet'],
+      requestBody: { snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId } } },
+    });
+    return { playlistId };
+  } catch (err) {
+    return { playlistWarning: 'Vidéo envoyée, mais ajout à la playlist impossible : ' + (err.message || err) };
+  }
+}
+
+async function publish({ token, refreshToken, title, description, filePath, tags = [], privacy = 'private', playlistTitle = null }) {
   if (!isConfigured()) {
     throw new Error('Google YouTube OAuth non configuré (.env)');
   }
@@ -104,9 +132,11 @@ async function publish({ token, refreshToken, title, description, filePath, tags
   });
 
   const videoId = response.data.id;
+  const extra = (videoId && playlistTitle) ? await addToPlaylist(youtube, videoId, playlistTitle) : {};
   return {
     id: videoId,
     permalink: videoId ? `https://www.youtube.com/watch?v=${videoId}` : null,
+    ...extra,
   };
 }
 

@@ -32,7 +32,10 @@ function getPostVideos(post) {
 }
 
 // Publie le contenu sur UNE page (texte, 1 photo, ou album)
-async function publishToOnePage(pageId, token, message, images) {
+async function publishToOnePage(pageId, token, message, images, videos = [], title = '') {
+  if (videos.length) {
+    return await fbService.publishVideo({ pageId, token, description: message, title, video: videos[0] });
+  }
   if (images.length === 0) {
     return await fbService.publishText({ pageId, token, message });
   } else if (images.length === 1) {
@@ -50,6 +53,7 @@ async function publishFacebook(post, account) {
   const isPersonal = account.platform === 'facebook_personal';
   const message = adaptContent(post, isPersonal ? 'facebook_personal' : 'facebook');
   const images = getPostImages(post);
+  const videos = isPersonal ? [] : getPostVideos(post);
   const token = account.accessToken;
   if (!token) throw new Error('Token Facebook manquant');
 
@@ -62,7 +66,7 @@ async function publishFacebook(post, account) {
   const results = [];
   for (const pg of pages) {
     try {
-      const published = await publishToOnePage(pg.id, token, message, images);
+      const published = await publishToOnePage(pg.id, token, message, images, videos, post.title || '');
       results.push({ page: pg.name, pageId: pg.id, id: published.id, permalink: published.permalink });
     } catch (e) {
       results.push({ page: pg.name, pageId: pg.id, error: e.message });
@@ -120,7 +124,9 @@ async function publishYoutube(post, account) {
     description: adaptContent(post, 'youtube'),
     filePath: videoFiles[0].filePath,
     tags: post.hashtags || [],
-    privacy: 'private',
+    privacy: process.env.YOUTUBE_PRIVACY || 'private',
+    // Publications de la catégorie Noël : rangées dans la playlist de l'opération
+    playlistTitle: post.category === 'noel' ? (process.env.YOUTUBE_NOEL_PLAYLIST || 'Noël en brousse 2026') : null,
   });
 }
 

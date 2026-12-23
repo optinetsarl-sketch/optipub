@@ -175,6 +175,21 @@ async function publishMultiPhoto({ pageId, token, message, images }) {
   return { id: body.id, permalink: `https://www.facebook.com/${body.id}` };
 }
 
+// Publie UNE vidéo sur la Page (fichier local). Renvoie { id, permalink }
+async function publishVideo({ pageId, token, description, title, video }) {
+  const pageToken = await resolvePageToken(token, pageId);
+  if (!video || !video.filePath) throw new FacebookError('Aucune vidéo fournie (filePath requis)');
+  const buf = fs.readFileSync(video.filePath);
+  const form = new FormData();
+  form.append('access_token', pageToken);
+  form.append('description', description || '');
+  if (title) form.append('title', title);
+  form.append('source', new Blob([buf]), path.basename(video.filePath));
+  const VIDEO_GRAPH = `https://graph-video.facebook.com/${GRAPH_VERSION}`;
+  const body = await graphJson(`${VIDEO_GRAPH}/${pageId}/videos`, { method: 'POST', body: form });
+  return { id: body.id, permalink: `https://www.facebook.com/${pageId}/videos/${body.id}` };
+}
+
 module.exports = {
   FacebookError,
   getOAuthUrl,
@@ -186,4 +201,5 @@ module.exports = {
   publishText,
   publishPhoto,
   publishMultiPhoto,
+  publishVideo,
 };
