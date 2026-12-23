@@ -25,7 +25,7 @@ function sign(params) {
 }
 
 // Upload d'un fichier local -> renvoie l'URL publique (secure_url)
-// options: { folder, publicId, overwrite }
+// options: { folder, publicId, overwrite, resourceType: 'image' (défaut) | 'video' }
 async function uploadFile(filePath, options = {}) {
   if (!isConfigured()) throw new Error('Cloudinary non configuré (.env)');
   const timestamp = Math.floor(Date.now() / 1000);
@@ -48,7 +48,8 @@ async function uploadFile(filePath, options = {}) {
   if (options.overwrite) form.append('overwrite', 'true');
   form.append('signature', signature);
 
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+  const resourceType = options.resourceType === 'video' ? 'video' : 'image';
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/${resourceType}/upload`, {
     method: 'POST',
     body: form,
   });

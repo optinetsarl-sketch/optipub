@@ -90,6 +90,25 @@ async function publishCarousel({ igUserId, token, imageUrls, caption }) {
   return { id: published.id, permalink: await getPermalink(published.id, token) };
 }
 
+// Publie une vidéo en Reel. Instagram télécharge la vidéo depuis videoUrl (URL publique),
+// puis la traite : on attend que le conteneur soit FINISHED avant de publier.
+async function publishReel({ igUserId, token, videoUrl, caption }) {
+  const container = await graphPost(`${igUserId}/media`, {
+    media_type: 'REELS', video_url: videoUrl, caption: caption || '', share_to_feed: 'true', access_token: token,
+  });
+  let ready = false;
+  for (let i = 0; i < 60 && !ready; i++) {          // jusqu'à ~5 minutes
+    const j = await graphGet(`${container.id}`, { fields: 'status_code,status', access_token: token });
+    if (j.status_code === 'FINISHED') ready = true;
+    else if (j.status_code === 'ERROR' || j.status_code === 'EXPIRED') {
+      throw new InstagramError(`Instagram n'a pas pu traiter la vidéo (${j.status || j.status_code}). Format conseillé : MP4 vertical, moins de 90 s.`);
+    } else await sleep(5000);
+  }
+  if (!ready) throw new InstagramError('Instagram traite encore la vidéo après 5 minutes : réessayez plus tard.');
+  const published = await graphPost(`${igUserId}/media_publish`, { creation_id: container.id, access_token: token });
+  return { id: published.id, permalink: await getPermalink(published.id, token) };
+}
+
 // Aiguillage selon le nombre d'images (max 10 en carrousel)
 async function publish({ igUserId, token, imageUrls, caption }) {
   if (!imageUrls || imageUrls.length === 0) {
@@ -100,4 +119,4 @@ async function publish({ igUserId, token, imageUrls, caption }) {
   return publishCarousel({ igUserId, token, imageUrls: urls, caption });
 }
 
-module.exports = { InstagramError, publish, publishSingle, publishCarousel };
+module.exports = { InstagramError, publish, publishSingle, publishCarousel, publishReel };

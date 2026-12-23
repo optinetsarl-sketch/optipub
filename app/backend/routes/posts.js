@@ -77,13 +77,22 @@ async function publishFacebook(post, account) {
 async function publishInstagram(post, account) {
   const caption = adaptContent(post, 'instagram');
   const images = getPostImages(post);
-  if (images.length === 0) throw new Error('Instagram exige au moins une image');
+  const videos = getPostVideos(post);
+  if (images.length === 0 && videos.length === 0) throw new Error('Instagram exige au moins une photo ou une vidéo');
   if (!cloudinary.isConfigured()) throw new Error('Cloudinary non configuré (.env)');
 
   const igUserId = account.accountId;
   const token = account.accessToken;
   if (!igUserId) throw new Error('ID du compte Instagram manquant (accountId)');
   if (!token) throw new Error('Token Instagram manquant');
+
+  // Vidéo présente : publication en Reel (première vidéo), convertie en MP4 H.264/AAC
+  // par Cloudinary pour que les vidéos d'iPhone (HEVC/MOV) soient acceptées.
+  if (videos.length) {
+    const up = await cloudinary.uploadFile(videos[0].filePath, { folder: 'optipub/ig', resourceType: 'video' });
+    const videoUrl = up.url.replace('/upload/', '/upload/f_mp4,vc_h264,ac_aac/').replace(/\.(mov|webm|mkv|avi)$/i, '.mp4');
+    return await igService.publishReel({ igUserId, token, videoUrl, caption });
+  }
 
   // Upload vers Cloudinary + transformation 1:1 (padding blanc) pour Instagram
   const imageUrls = [];
