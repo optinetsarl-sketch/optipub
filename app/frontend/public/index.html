@@ -406,8 +406,9 @@ textarea.fi{resize:vertical;min-height:85px;}
   .brand-sub,.nav-uinfo{display:none;}
   .brand-name{font-size:15px;}
   .brand img{width:32px;height:32px;}
-  .nav-links{order:3;flex:1 1 100%;overflow-x:auto;gap:2px;-webkit-overflow-scrolling:touch;}
-  .nav-btn{flex:0 0 auto;font-size:12px;padding:7px 10px;}
+  /* tous les onglets visibles : grille de 4, icône au-dessus du texte */
+  .nav-links{order:3;flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;overflow:visible;}
+  .nav-btn{flex-direction:column;justify-content:center;gap:3px;font-size:11px;padding:7px 2px;min-width:0;white-space:nowrap;}
   .nav-logout{padding:6px 10px;font-size:11px;}
   .page{padding:14px;}
   .stats{grid-template-columns:1fr 1fr;}
@@ -421,10 +422,19 @@ textarea.fi{resize:vertical;min-height:85px;}
   .dash-noel{flex-direction:column;align-items:flex-start;}
   .dash-noel-actions{width:100%;justify-content:space-between;}
   .card{padding:16px;overflow-x:auto;}
+  /* rien ne doit dépasser la largeur de l'écran */
+  html,body{max-width:100%;overflow-x:hidden;}
+  .page *{min-width:0;}
+  .page [style*="display:flex"],.page [style*="display: flex"]{flex-wrap:wrap;}
+  .page img,.page video,.page select,.page input,.page textarea,.page table{max-width:100%;}
+  .page pre,.page code{white-space:pre-wrap;word-break:break-word;}
+  .page .btn{white-space:normal;}
+  /* 16 px minimum : sinon l'iPhone zoome à chaque saisie */
+  input,select,textarea{font-size:16px!important;}
 }
 @media (max-width:430px){
-  .stats{grid-template-columns:1fr;}
-  .nav-btn{font-size:11px;padding:6px 8px;}
+  .stats{grid-template-columns:1fr 1fr;gap:10px;}
+  .nav-btn{font-size:10.5px;padding:6px 1px;}
   .brand-name{font-size:14px;}
 }
 </style>
