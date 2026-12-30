@@ -25,7 +25,9 @@ echo "$(date) : début de la sauvegarde" >> "$LOG"
 
 # ── 1) Base PostgreSQL du site ──
 PGUSER=$(docker exec "$PG_CONTAINER" printenv POSTGRES_USER 2>/dev/null || echo postgres)
-PGDB=$(docker exec "$PG_CONTAINER" printenv POSTGRES_DB 2>/dev/null || echo "$PGUSER")
+# Base du site OPTINET (le conteneur kinera_db héberge plusieurs bases :
+# sa base « par défaut » n'est PAS celle du site)
+PGDB=${PGDB:-optinet_db}
 if docker exec "$PG_CONTAINER" pg_dump -U "$PGUSER" "$PGDB" 2>>"$LOG" | gzip > "$DEST/site-postgres_${JOUR}.sql.gz"; then
   echo "$(date) : ✅ base postgres sauvegardée ($(du -h "$DEST/site-postgres_${JOUR}.sql.gz" | cut -f1))" >> "$LOG"
 else
